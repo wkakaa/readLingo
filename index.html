@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<title>ReadLingo</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#3b46c4">
+<link rel="icon" href="icon-192.png">
+<script type="importmap">{"imports":{"@techstark/opencv-js":"data:text/javascript,export default globalThis.cv;"}}</script>
+<style>
+:root{font-family:system-ui,sans-serif;background:#f3f5f4;color:#1d2925}
+*{box-sizing:border-box}body{margin:0 auto;max-width:760px;padding-bottom:45vh}
+[hidden]{display:none!important}
+#bar{position:sticky;top:0;z-index:5;background:#fff;padding:10px;box-shadow:0 1px 6px #0002}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,.btn{border:0;border-radius:10px;padding:10px 14px;background:#2f5d50;color:#fff;font-size:15px;font-weight:600}
+.alt{background:#e3ebe7;color:#1f3b32}
+#status{font-size:14px;margin-top:6px;color:#56655f}
+#stage{position:relative;overflow:hidden}#pic{display:block;width:100%}
+.box{position:absolute;overflow:hidden;line-height:1.25}
+#mark{position:absolute;background:#ffd40055;border-radius:3px;pointer-events:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;max-height:42vh;overflow:auto;background:#fff;border-top:3px solid #2f5d50;padding:12px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px #0002}
+#word{font-size:24px;font-weight:700}#cn{font-size:18px;line-height:1.6;white-space:pre-line;margin:8px 0}
+.item{background:#fff;margin:8px;padding:10px 12px;border-radius:10px;user-select:text}.item p{margin:0 0 8px;font-size:17px;line-height:1.7}.item button{font-size:13px;padding:6px 10px}
+#ai input{width:100%;margin:6px 0;padding:8px;font-size:15px}#more{font-size:15px;line-height:1.6}#more h4{margin:12px 0 4px;color:#2f5d50}#more p{margin:4px 0 10px}#more small{display:block;color:#66736e;font-size:14px}
+html{touch-action:pan-x pan-y}
+#view{position:relative;overflow:hidden;background:#000}#stage{transform-origin:0 0;user-select:none}#pic{-webkit-user-drag:none;pointer-events:none}
+
+:root{--ink:#1d2140;--paper:#fff;--bg:#eef0f8;--blue:#3b46c4;--sun:#ffd23f;--mute:#5d6280;--chip:#e6e8f6;color-scheme:light;background:var(--bg);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{--ink:#eef0ff;--paper:#1c1f33;--bg:#11131f;--blue:#8c95ff;--mute:#a9aeca;--chip:#2b2f4a;color-scheme:dark}}
+#bar{background:var(--paper);border-bottom:2px solid var(--ink);box-shadow:none;padding:10px 12px}
+#brand{font-size:22px;font-weight:900;font-style:italic;margin:0 0 8px}
+#bar .row{gap:6px}
+button,.btn{border-radius:999px;background:var(--blue);color:#fff;padding:9px 14px;font-size:14px}
+.btn{background:var(--sun);color:#1d2140;border:2px solid #1d2140;box-shadow:2px 2px 0 #1d2140}
+.btn:active{transform:translate(2px,2px);box-shadow:none}
+.alt{background:var(--chip);color:var(--ink)}
+#status{color:var(--mute);font-size:13px}
+#empty{margin:34px 22px;padding:30px 22px;background:var(--paper);border:3px solid var(--ink);border-radius:46% 46% 44% 44%/30% 30% 30% 30%;text-align:center;position:relative;line-height:1.7}
+#empty::after{content:"";position:absolute;left:58px;bottom:-17px;width:28px;height:28px;background:var(--paper);border:solid var(--ink);border-width:0 3px 3px 0;transform:skew(20deg) rotate(45deg)}
+#empty b{display:block;font-size:22px;margin-bottom:6px}
+.item{background:var(--paper);border:2px solid var(--ink);border-radius:18px;margin:12px}
+#sheet{background:var(--paper);border-top:3px solid var(--ink);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px #0003}
+#word{font-size:28px;font-weight:900;background:linear-gradient(transparent 62%,#ffd23f99 62%)}
+#more h4{color:var(--blue)}#more small{color:var(--mute)}
+input{background:var(--paper);color:var(--ink);border:2px solid var(--chip);border-radius:10px}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="bar">
+  <div id="brand">ReadLingo</div>
+  <div class="row">
+    <label class="btn">上传图片<input id="photo" type="file" accept="image/*" hidden></label>
+    <button class="alt" id="mode" hidden>看原文</button>
+    <button class="alt" id="copyAll" hidden>复制全文</button>
+    <button class="alt" id="cfg">AI设置</button>
+  </div>
+  <div id="ai" hidden>
+    <input id="aiUrl" placeholder="接口地址，如 https://api.openai.com/v1">
+    <input id="aiKey" type="password" placeholder="API Key">
+    <input id="aiModel" placeholder="支持看图的模型名称">
+    <button id="aiSave">保存</button>
+  </div>
+  <div id="status">上传一张英文图片，自动识别并翻译。</div>
+</div>
+<div id="empty"><b>读漫画，顺便学英语</b>上传一张漫画或截图，自动翻译。<br>切回原文，点单词听发音。</div>
+<div id="view"><div id="stage" hidden><img id="pic" alt=""><div id="layer"></div><div id="mark" hidden></div></div></div>
+<div id="full"></div>
+<div id="sheet" hidden>
+  <div class="row" style="justify-content:space-between"><span id="word"></span><button class="alt" id="close">关闭</button></div>
+  <div id="cn"></div>
+  <div class="row"><button id="us">美音</button><button id="uk">英音</button><button class="alt" id="cpW">复制单词</button><button class="alt" id="cpC">复制译文</button></div>
+  <div id="more"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const say=s=>$('status').textContent=s;
+let words=[],paras=[],W=1,H=1,showZh=true,word='',job=0,lookupNo=0,timer;
+function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;e.textContent=text||'';return e}
+
+/* 首选 PaddleOCR；加载或识别失败时退回 Tesseract */
+let paddle=null,engine='';
+const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('超时')),ms))]);
+function addScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('加载失败'))};document.head.appendChild(s)})}
+let stage='';
+/* 模型先试 Hugging Face 镜像，再试官方百度地址 */
+async function model(name){
+  let last;
+  for(const base of ['https://huggingface.co/LunarOilRig/paddleocr-onnx/resolve/main/','https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/']){
+    try{const r=await fetch(base+name+'_onnx_infer.tar');if(!r.ok)throw new Error('错误码 '+r.status);return URL.createObjectURL(await r.blob())}catch(e){last=e}
+  }
+  throw last;
+}
+function loadPaddle(){
+  if(!paddle)paddle=(async()=>{
+    stage='下载 OpenCV';
+    if(!window.cv)await addScript('https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js');
+    stage='下载 PaddleOCR 组件';
+    const {PaddleOCR}=await import('https://esm.sh/@paddleocr/paddleocr-js@0.4.2?external=@techstark/opencv-js&deps=onnxruntime-web@1.22.0');
+    stage='下载模型';
+    const det=await model('PP-OCRv5_mobile_det'),rec=await model('PP-OCRv5_mobile_rec');
+    stage='启动模型';
+    return PaddleOCR.create({textDetectionModelName:'PP-OCRv5_mobile_det',textDetectionModelAsset:{url:det},textRecognitionModelName:'PP-OCRv5_mobile_rec',textRecognitionModelAsset:{url:rec},
+      ortOptions:{backend:'wasm',numThreads:1,wasmPaths:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'}});
+  })().catch(e=>{paddle=null;throw e});
+  return paddle;
+}
+/* Paddle 按行给结果，按字符长度切成单词，保留点词功能 */
+function paddleData(items){
+  return {paragraphs:[{lines:items.filter(i=>i.score>=.5&&i.text.trim()).map(i=>{
+    const xs=i.poly.map(p=>p[0]??p.x),ys=i.poly.map(p=>p[1]??p.y);
+    const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),k=(x1-x0)/i.text.length;
+    return {whole:true,words:[...i.text.matchAll(/\S+/g)].map(m=>({text:m[0],confidence:i.score*100,bbox:{x0:Math.round(x0+m.index*k),y0:Math.round(y0),x1:Math.round(x0+(m.index+m[0].length)*k),y1:Math.round(y1)}}))};
+  })}]};
+}
+async function recognize(c,mine){
+  try{
+    watch('正在加载 PaddleOCR（首次要下载模型，请稍等）……');
+    const ocr=await limit(loadPaddle(),90000);
+    stage='识别';watch('PaddleOCR 识别中……');
+    const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));
+    const [result]=await limit(ocr.predict(blob),90000);
+    const data=paddleData(result.items);
+    if(!data.paragraphs[0].lines.length)throw new Error('没有结果');
+    engine='PaddleOCR';return {data};
+  }catch(e){
+    console.warn(e);
+    const why=stage+'时出错，'+String(e.message||e).slice(0,80);
+    watch('正在改用备用引擎……');await loadOCR();
+    const res=await Tesseract.recognize(c,'eng',{logger:m=>{if(mine===job)watch((m.status==='recognizing text'?'备用引擎识别中 ':'备用引擎准备中 ')+Math.round((m.progress||0)*100)+'%')}});
+    engine='Tesseract（PaddleOCR 未成功：'+why+'）';return res;
+  }
+}
+function trim(ctx){
+  const d=ctx.getImageData(0,0,W,H).data;
+  const dark=(x,y)=>{const i=(y*W+x)*4;return d[i]+d[i+1]+d[i+2]<45};
+  const row=y=>{for(let x=0;x<W;x+=4)if(!dark(x,y))return false;return true};
+  const col=x=>{for(let y=0;y<H;y+=4)if(!dark(x,y))return false;return true};
+  let x0=0,y0=0,x1=W-1,y1=H-1;
+  while(y0<y1&&row(y0))y0++;while(y1>y0&&row(y1))y1--;
+  while(x0<x1&&col(x0))x0++;while(x1>x0&&col(x1))x1--;
+  if(x1-x0<50||y1-y0<50)return{x:0,y:0,w:W,h:H};
+  return{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1};
+}
+/* 把放大图上的坐标换回原图 */
+function mapBack(res,t,m){
+  const data=res.data,list=data.paragraphs||(data.blocks||[]).flatMap(b=>b.paragraphs);
+  return{data:{paragraphs:list.map(p=>({lines:p.lines.map(l=>({whole:l.whole,words:l.words.map(w=>({text:w.text,confidence:w.confidence,bbox:{x0:Math.round(t.x+w.bbox.x0/m),y0:Math.round(t.y+w.bbox.y0/m),x1:Math.round(t.x+w.bbox.x1/m),y1:Math.round(t.y+w.bbox.y1/m)}}))}))}))}};
+}
+function loadOCR(){
+  if(window.Tesseract)return Promise.resolve();
+  return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{s.remove();no(new Error('识别组件加载失败，请检查网络后重新上传'))};document.head.appendChild(s)});
+}
+/* 超过 45 秒没有进展就提示，不让人干等 */
+function watch(msg){say(msg);clearTimeout(timer);timer=setTimeout(()=>say(msg+'（很久没有进展，多半是网络下载卡住，请换网络后重新上传）'),45000)}
+
+$('photo').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  $('empty').hidden=true;const mine=++job;words=[];paras=[];showZh=true;
+  $('layer').textContent='';$('full').textContent='';$('mark').hidden=$('sheet').hidden=$('mode').hidden=$('copyAll').hidden=true;
+  try{
+    watch('正在打开图片……');
+    const img=$('pic');img.src=URL.createObjectURL(f);await img.decode();
+    $('stage').hidden=false;
+    const k=Math.min(Math.max(1,1600/img.naturalWidth),3,4000/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=W=Math.round(img.naturalWidth*k);c.height=H=Math.round(img.naturalHeight*k);
+    const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,W,H);
+    /* 裁掉四周黑边再放大，小字更容易认出来 */
+    const t=trim(ctx);crop=t;z={s:1,x:0,y:0};fit();
+    const m=Math.min(3,Math.max(1,2400/t.w),4000/Math.max(t.w,t.h));
+    const part=document.createElement('canvas');part.width=Math.round(t.w*m);part.height=Math.round(t.h*m);
+    part.getContext('2d').drawImage(img,t.x/k,t.y/k,t.w/k,t.h/k,0,0,part.width,part.height);
+    const res=mapBack(await recognize(part,mine),t,m);
+    if(mine!==job)return;
+    clearTimeout(timer);
+    collect(res.data,ctx);
+    if(cfg.key&&paras.length){watch('AI 正在纠错和翻译……');try{await smart(c,mine)}catch(e){say('AI 调用失败（'+e.message+'），改用免费翻译')}clearTimeout(timer);if(mine!==job)return}
+    if(!paras.length)throw new Error('没有识别到清晰的英文，请换一张图片');
+    $('mode').hidden=$('copyAll').hidden=false;
+    draw();await translateAll(mine);
+  }catch(err){if(mine===job){clearTimeout(timer);say(err.message||'识别失败，请重新上传')}}
+};
+
+/* 智能分段：按单词位置自己分行、分块，不用识别引擎给的大段落 */
+const hOf=w=>w.bbox.y1-w.bbox.y0;
+const median=a=>a.slice().sort((x,y)=>x-y)[a.length>>1];
+const union=ws=>({x0:Math.min(...ws.map(w=>w.bbox.x0)),y0:Math.min(...ws.map(w=>w.bbox.y0)),x1:Math.max(...ws.map(w=>w.bbox.x1)),y1:Math.max(...ws.map(w=>w.bbox.y1))});
+function bgAt(ctx,b){
+  const c=[[b.x0-5,b.y0-5],[b.x1+5,b.y0-5],[b.x0-5,b.y1+5],[b.x1+5,b.y1+5]].map(([x,y])=>ctx.getImageData(Math.max(0,Math.min(W-1,x)),Math.max(0,Math.min(H-1,y)),1,1).data);
+  c.sort((p,q)=>lum(p)-lum(q));return c[2];
+}
+const lum=d=>d[0]*.3+d[1]*.6+d[2]*.1;
+/* 两个词之间底色变了，或隔着一条气泡/分格边框，就不是同一段 */
+const differ=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])>100;
+function separated(ctx,a,b){
+  const l=bgAt(ctx,a.bbox),r=bgAt(ctx,b.bbox);
+  if(differ(l,r))return true;
+  const top=Math.max(a.bbox.y0,b.bbox.y0),h=Math.min(hOf(a),hOf(b));
+  for(let x=a.bbox.x1+3;x<b.bbox.x0-3;x+=2){
+    if([.2,.5,.8].every(k=>differ(ctx.getImageData(x,Math.min(H-1,top+h*k),1,1).data,l)))return true;
+  }
+  return false;
+}
+function collect(data,ctx){
+  const list=data.paragraphs||(data.blocks||[]).flatMap(b=>b.paragraphs);
+  const lines=list.flatMap(p=>p.lines).map(l=>{const keep=l.whole;const ok=l.words.filter(w=>/[A-Za-z0-9]/.test(w.text)),good=median(ok.map(w=>w.confidence))>=65;const r=ok.filter(w=>w.confidence>=(good&&w.text.length>1?35:50));r.whole=keep;return r}).filter(l=>l.length);
+  if(!lines.length)return;
+  const usual=median(lines.flat().map(hOf));
+  const segs=[];
+  lines.forEach(l=>{
+    let cur=[];
+    const push=()=>{
+      const t=cur.map(w=>w.text).join('');
+      if((t.match(/[A-Za-z]/g)||[]).length>=Math.max(2,t.length*.5)){
+        const box=union(cur);segs.push({ws:cur,box,h:median(cur.map(hOf)),bg:bgAt(ctx,box)});
+      }
+      cur=[];
+    };
+    /* 画面噪点常是特别高的“单词”，去掉；横向间隔大的分开 */
+    l.filter(w=>hOf(w)<usual*4).sort((a,b)=>a.bbox.x0-b.bbox.x0).forEach(w=>{
+      const last=cur[cur.length-1];
+      if(last&&!l.whole&&(w.bbox.x0-last.bbox.x1>Math.min(hOf(w),hOf(last))*1.3||separated(ctx,last,w)))push();
+      cur.push(w);
+    });
+    if(cur.length)push();
+  });
+  segs.sort((a,b)=>a.box.y0-b.box.y0||a.box.x0-b.box.x0);
+  const root=segs.map((_,i)=>i),find=i=>root[i]===i?i:root[i]=find(root[i]);
+  segs.forEach((a,i)=>segs.forEach((b,j)=>{
+    if(j<=i)return;
+    const h=Math.min(a.h,b.h),gap=b.box.y0-a.box.y1;
+    const over=Math.min(a.box.x1,b.box.x1)-Math.max(a.box.x0,b.box.x0);
+    const sameSize=Math.max(a.h,b.h)/h<1.5;
+    const sameBg=Math.abs(lum(a.bg)-lum(b.bg))<60;
+    if(sameSize&&sameBg&&gap>-h*.5&&gap<h&&over>Math.min(a.box.x1-a.box.x0,b.box.x1-b.box.x0)*.3)root[find(j)]=find(i);
+  }));
+  const groups=new Map();
+  segs.forEach((g,i)=>{const r=find(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(g)});
+  groups.forEach(g=>{
+    const all=g.flatMap(x=>x.ws);
+    if(all.length<=2&&Math.max(...all.map(w=>w.confidence))<70)return;
+    words.push(...all);
+    const en=g.map(x=>x.ws.map(w=>w.text).join(' ')).reduce((a,l)=>!a?l:/[A-Za-z]-$/.test(a)?a.slice(0,-1)+l:a+' '+l,'');
+    const d=g[0].bg;
+    paras.push({en,ws:all,zh:'',box:union(all),bg:`rgb(${d[0]},${d[1]},${d[2]})`,fg:lum(d)>130?'#111':'#fff',lineH:median(g.map(x=>x.h))});
+  });
+}
+/* 图片上画译文，图片下方列出可选择、可复制的全文 */
+function draw(){
+  const layer=$('layer'),full=$('full');layer.textContent='';full.textContent='';
+  $('mode').textContent=showZh?'看原文':'看译文';
+  const scale=$('pic').clientWidth/W;
+  paras.forEach(p=>{
+    const text=showZh?p.zh:p.en;
+    if(!text)return;
+    const item=el('div','item'),c=el('button','alt','复制这段');
+    c.onclick=()=>copy(text,c);const fix=el('button','alt','改原文');fix.onclick=()=>edit(p);item.append(el('p','',text),c,' ',fix);full.appendChild(item);
+    if(!showZh)return;
+    const b=p.box,d=el('div','box',p.zh);
+    Object.assign(d.style,{left:b.x0/W*100+'%',top:b.y0/H*100+'%',width:(b.x1-b.x0)/W*100+'%',height:(b.y1-b.y0)/H*100+'%',background:p.bg,color:p.fg});
+    d.onclick=()=>item.scrollIntoView({block:'center'});
+    layer.appendChild(d);
+    /* 字号跟原文走，最大 18px */
+    let size=Math.min(18,Math.max(8,p.lineH*scale*.95));d.style.fontSize=size+'px';
+    while(size>8&&d.scrollHeight>d.clientHeight+1)d.style.fontSize=(--size)+'px';
+    if(d.scrollHeight>d.clientHeight+1){d.style.height='auto';d.style.minHeight=(b.y1-b.y0)/H*100+'%'}
+  });
+}
+/* 翻译：两个服务，8 秒超时 */
+async function getJSON(url){
+  const a=new AbortController(),t=setTimeout(()=>a.abort(),8000);
+  try{const r=await fetch(url,{signal:a.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}
+}
+const gURL=(q,extra='')=>'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t'+extra+'&q='+encodeURIComponent(q);
+async function translate(q){
+  try{const j=await getJSON(gURL(q));return j[0].map(x=>x[0]).join('')}
+  catch(e){
+    const j=await getJSON('https://api.mymemory.translated.net/get?langpair=en|zh-CN&q='+encodeURIComponent(q));
+    if(Number(j.responseStatus)!==200)throw new Error('quota');
+    return j.responseData.translatedText;
+  }
+}
+function chunks(s){
+  const out=[''];
+  (s.match(/[^.!?]+[.!?]*\s*/g)||[s]).flatMap(x=>x.match(/.{1,450}(\s|$)|.{1,450}/g)).forEach(x=>{
+    if((out.at(-1)+x).length>450)out.push(x);else out[out.length-1]+=x;
+  });
+  return out.filter(Boolean);
+}
+async function translateAll(mine){
+  const queue=paras.filter(p=>!p.zh);let done=0,fail=0;
+  say('翻译中……');
+  async function worker(){
+    while(queue.length&&mine===job){
+      const p=queue.shift();
+      try{const parts=[];for(const c of chunks(sentence(p.en)))parts.push(await translate(c));p.zh=parts.join('')}catch(e){fail++}
+      if(mine!==job)return;
+      say('翻译中 '+(++done));draw();
+    }
+  }
+  draw();await Promise.all([worker(),worker(),worker(),worker()]);
+  if(mine===job)say(fail?fail+' 段翻译失败（网络问题）。点“看原文”仍可查词和发音。':'翻译完成。识别引擎：'+engine);
+}
+$('mode').onclick=()=>{showZh=!showZh;$('mark').hidden=$('sheet').hidden=true;draw();fit()};
+addEventListener('resize',()=>{draw();fit()});
+
+/* 原文模式：点图片上的单词 */
+$('stage').onclick=e=>{
+  if(showZh||!words.length)return;
+  const r=$('pic').getBoundingClientRect(),k=W/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;
+  let best,min=10*k;
+  words.forEach(w=>{const b=w.bbox,d=Math.hypot(Math.max(b.x0-x,0,x-b.x1),Math.max(b.y0-y,0,y-b.y1));if(d<=min){min=d;best=w}});
+  if(!best)return;
+  const t=best.text.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'');if(!t)return;
+  const b=best.bbox;
+  Object.assign($('mark').style,{left:b.x0/W*100+'%',top:b.y0/H*100+'%',width:(b.x1-b.x0)/W*100+'%',height:(b.y1-b.y0)/H*100+'%'});
+  $('mark').hidden=false;lookup(t);reveal();
+};
+async function lookup(t){
+  const mine=++lookupNo;word=t;
+  $('sheet').hidden=false;$('word').textContent=t;$('cn').textContent='翻译中……';
+  speak('en-US');
+  $('more').textContent='';
+  const q=t.toLowerCase();let g=null;
+  try{g=await getJSON(gURL(q,'&dt=bd&dt=md&dt=ss&dt=ex'))}catch(e){}
+  let out;
+  if(g)out=g[0].map(x=>x[0]||'').join('');
+  else try{out=await translate(q)}catch(_){out='译文查询失败，请检查网络。'}
+  if(mine!==lookupNo)return;
+  $('cn').textContent=out;
+  const more=$('more'),add=(tag,text)=>{const e=el(tag,'',text);more.appendChild(e);return e};
+  /* 每个中文意思 + 对应的英文同义词 */
+  (g?.[1]||[]).forEach(m=>{
+    add('h4',m[0]);
+    (m[2]||[]).slice(0,4).forEach(x=>add('p',x[0]).appendChild(el('small','',(x[1]||[]).join(', '))));
+  });
+  let dict=[];
+  try{dict=(await getJSON('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(q)))[0].meanings}catch(e){}
+  if(mine!==lookupNo)return;
+  let defs=dict.map(m=>({pos:m.partOfSpeech,list:m.definitions.slice(0,3).map(d=>({def:d.definition,ex:d.example,syn:[...(d.synonyms||[]),...(m.synonyms||[])]}))}));
+  if(!defs.length)defs=(g?.[12]||[]).map(m=>({pos:m[0],list:m[1].slice(0,3).map(d=>({def:d[0],ex:d[2],syn:[]}))}));
+  if(defs.length)add('h4','英文释义和例句');
+  defs.slice(0,3).forEach(m=>m.list.forEach(d=>{
+    const p=add('p',m.pos+': '+d.def);
+    if(d.ex)p.appendChild(el('small','','例：'+d.ex));
+    if(d.syn.length)p.appendChild(el('small','','同义词：'+[...new Set(d.syn)].slice(0,6).join(', ')));
+  }));
+  const ex=(g?.[13]?.[0]||[]).slice(0,3).map(x=>x[0].replace(/<[^>]+>/g,''));
+  if(ex.length)add('h4','更多例句');
+  ex.forEach(x=>{const p=add('p',x),z=el('small','');p.appendChild(z);translate(x).then(v=>z.textContent=v).catch(()=>{})});
+}
+function speak(lang){
+  if(!window.speechSynthesis){$('status').textContent='这个浏览器不支持发音，请用 Chrome。';return}
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(word);u.lang=lang;u.rate=.85;speechSynthesis.speak(u);
+}
+async function copy(text,btn){
+  if(!text)return;
+  let ok=true;
+  try{await navigator.clipboard.writeText(text)}
+  catch(e){const t=el('textarea','',text);t.value=text;document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove()}
+  const old=btn.textContent;btn.textContent=ok?'已复制':'复制失败';setTimeout(()=>btn.textContent=old,1200);
+}
+/* 全大写的漫画字体转成正常大小写，翻译更准 */
+function sentence(t){
+  if(t!==t.toUpperCase())return t;
+  return t.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\bi\b/g,'I');
+}
+/* 原文被纠正后，让图上可点的单词也跟着更新 */
+function distance(a,b){
+  let r=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){let d=r[0];r[0]=i;for(let j=1;j<=b.length;j++){const t=r[j];r[j]=Math.min(r[j]+1,r[j-1]+1,d+(a[i-1]===b[j-1]?0:1));d=t}}
+  return r[b.length];
+}
+function fixWords(p,en){
+  const tokens=en.split(/\s+/).filter(Boolean),same=tokens.length===p.ws.length;
+  p.ws.forEach((w,i)=>w.text=same?tokens[i]:tokens.reduce((a,t)=>distance(t.toLowerCase(),w.text.toLowerCase())<distance(a.toLowerCase(),w.text.toLowerCase())?t:a,tokens[0]||w.text));
+  p.en=en;
+}
+async function edit(p){
+  const en=prompt('改正识别错的英文：',p.en);if(!en||!en.trim())return;
+  fixWords(p,en.trim());p.zh='';draw();
+  try{p.zh=await translate(sentence(p.en))}catch(e){say('翻译失败，请检查网络。')}
+  draw();
+}
+/* 可选的 AI：看着原图纠错，并按上下文翻译 */
+let cfg={};try{cfg=JSON.parse(localStorage.getItem('readlingo-ai'))||{}}catch(e){}
+$('cfg').onclick=()=>{$('ai').hidden=!$('ai').hidden;$('aiUrl').value=cfg.url||'';$('aiKey').value=cfg.key||'';$('aiModel').value=cfg.model||''};
+$('aiSave').onclick=()=>{
+  cfg={url:$('aiUrl').value.trim().replace(/\/+$/,''),key:$('aiKey').value.trim(),model:$('aiModel').value.trim()};
+  try{localStorage.setItem('readlingo-ai',JSON.stringify(cfg))}catch(e){}
+  $('ai').hidden=true;say('已保存。重新上传图片生效。');
+};
+async function smart(canvas,mine){
+  const blocks=paras.map((p,id)=>({id,box:[p.box.x0,p.box.y0,p.box.x1,p.box.y1],ocr:p.en}));
+  const ask='This is a comic or screenshot page, '+W+'x'+H+' px. OCR found these text blocks with pixel boxes: '+JSON.stringify(blocks)+
+    '. For each block, read the image and correct the English exactly as printed, then translate it into natural Simplified Chinese using the context of the whole page (idioms by meaning). Reply with JSON only: [{"id":0,"en":"","zh":""}]';
+  const a=new AbortController(),t=setTimeout(()=>a.abort(),60000);
+  try{
+    const r=await fetch(cfg.url+'/chat/completions',{method:'POST',signal:a.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+cfg.key},
+      body:JSON.stringify({model:cfg.model,messages:[{role:'user',content:[{type:'text',text:ask},{type:'image_url',image_url:{url:canvas.toDataURL('image/jpeg',.85)}}]}]})});
+    if(!r.ok)throw new Error('错误码 '+r.status);
+    const text=(await r.json()).choices[0].message.content;
+    if(mine!==job)return;
+    JSON.parse(text.slice(text.indexOf('['),text.lastIndexOf(']')+1)).forEach(x=>{const p=paras[x.id];if(p&&x.en&&x.zh){fixWords(p,x.en);p.zh=x.zh}});
+  }finally{clearTimeout(t)}
+}
+/* 只缩放图片：双指放大，单指拖动，释义面板不跟着变 */
+let crop=null,z={s:1,x:0,y:0},moved=false,last=null;
+const pts=new Map(),view=$('view');
+function fit(){
+  if(!crop)return;
+  const vw=view.clientWidth,k=vw/W,base=vw/(crop.w*k),scale=base*z.s;
+  const w=crop.w*k*scale,h=crop.h*k*scale;
+  const room=innerHeight-$('bar').offsetHeight-($('sheet').hidden?0:$('sheet').offsetHeight);
+  const vh=Math.max(120,Math.min(h,room));
+  z.x=Math.min(0,Math.max(vw-w,z.x));z.y=Math.min(0,Math.max(vh-h,z.y));
+  view.style.height=vh+'px';
+  view.style.touchAction=z.s>1||h>vh+1?'none':'pan-y';
+  $('stage').style.transform=`translate(${z.x-crop.x*k*scale}px,${z.y-crop.y*k*scale}px) scale(${scale})`;
+}
+const gesture=()=>{const p=[...pts.values()],a=p[0],b=p[1]||a,r=view.getBoundingClientRect();return{x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top,d:Math.hypot(a.x-b.x,a.y-b.y),n:p.length}};
+view.onpointerdown=e=>{if(!pts.size)moved=false;pts.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});last=gesture()};
+view.onpointermove=e=>{
+  const p=pts.get(e.pointerId);if(!p)return;
+  p.x=e.clientX;p.y=e.clientY;
+  if(Math.hypot(p.x-p.x0,p.y-p.y0)>8||pts.size>1)moved=true;
+  if(!moved)return;
+  const g=gesture();
+  if(g.n>1&&last.d){
+    const next=Math.min(6,Math.max(1,z.s*g.d/last.d)),r=next/z.s;
+    z.x=g.x-(last.x-z.x)*r;z.y=g.y-(last.y-z.y)*r;z.s=next;
+  }else{z.x+=g.x-last.x;z.y+=g.y-last.y}
+  last=g;fit();
+};
+view.onpointerup=view.onpointercancel=view.onpointerleave=e=>{pts.delete(e.pointerId);if(pts.size)last=gesture()};
+/* 拖动和缩放结束时不要误触发查词 */
+view.addEventListener('click',e=>{if(moved){e.stopPropagation();moved=false}},true);
+/* 面板打开后，让点中的单词留在面板上方 */
+function reveal(){
+  fit();scrollTo(0,0);
+  const m=$('mark').getBoundingClientRect(),v=view.getBoundingClientRect();
+  if(m.bottom>v.bottom-10)z.y-=m.bottom-v.bottom+10;
+  if(m.top<v.top+10)z.y+=v.top+10-m.top;
+  fit();
+}
+$('us').onclick=()=>speak('en-US');$('uk').onclick=()=>speak('en-GB');
+$('close').onclick=()=>{$('sheet').hidden=$('mark').hidden=true;fit()};
+$('cpW').onclick=e=>copy(word,e.target);
+$('cpC').onclick=e=>copy($('cn').textContent,e.target);
+$('copyAll').onclick=e=>copy(paras.map(p=>showZh?p.zh:p.en).filter(Boolean).join('\n\n'),e.target);
+</script>
+<script>if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
